@@ -1,0 +1,35 @@
+name: refresh index
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the index
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python build_index.py --out discord-mc.json.new
+      - name: Commit when it changed
+        run: |
+          if cmp -s discord-mc.json discord-mc.json.new; then
+            echo "unchanged"
+            exit 0
+          fi
+          mv discord-mc.json.new discord-mc.json
+          git config user.name "discord-mc-index"
+          git config user.email "index@localhost"
+          git add discord-mc.json
+          git commit -m "index $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push
